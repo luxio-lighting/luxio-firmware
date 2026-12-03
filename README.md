@@ -5,9 +5,9 @@ The firmware matrix includes Matter and a fixed Wi-Fi recovery loader. Firmware 
 ```sh
 # For a fresh checkout, install Arduino CLI, then:
 tools/bootstrap-firmware.sh
-LUXIO_BUILD=46 tools/build-firmware.sh all
+LUXIO_BUILD=48 tools/build-firmware.sh all
 # Or build just one target:
-LUXIO_BUILD=46 tools/build-firmware.sh esp32
+LUXIO_BUILD=48 tools/build-firmware.sh esp32
 ```
 
 The Arduino SDK is local to this repository in `.sdk/`. The bootstrap creates it from official packages. No shared SDK link or sibling checkout is used. Standard host tools (Arduino CLI, Python 3 and a C++ compiler) must be installed.
@@ -479,3 +479,14 @@ tamper rejection, PSA identity generation, DER save/reload and signing.
 Run `tools/test-s31-crypto.py` with CMake, Node, Jinja2 3.1.6 and jsonschema 4.26.0
 installed; CI runs this test for S31. Hardware accelerators, radios, boot and
 physical flashing still require testing on an S31 board.
+
+
+## Control memory protection
+
+Build 48 reserves and reuses the control-request and response workspaces before
+radios start. On controllers without PSRAM, Lua growth must also leave internal
+memory headroom for controls and networking, rather than relying only on its
+128 KiB per-animation limit. A temporary Wi-Fi diagnostic allocation is checked
+before use. Large uploads and replies still require available memory; this does
+not promise that every command can succeed under arbitrary memory exhaustion.
+See [validation and limits](docs/control-memory-reserve.md).

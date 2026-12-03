@@ -9,7 +9,7 @@ on:
         description: Firmware build number (increase for each new release)
         type: number
         required: true
-        default: 47
+        default: 48
       publish:
         description: Upload binaries to MongoDB through the API and register updates
         type: boolean
@@ -84,6 +84,11 @@ jobs:
           c++ -std=c++17 -fsanitize=address,undefined tools/test-button.cpp -o .sdk/test-button
           .sdk/test-button
           python3 tools/test-button-actions.py
+      - name: Test controls and Lua under memory pressure
+        if: matrix.chip == 'esp32s3'
+        run: |
+          python3 tools/test-control-workspace.py
+          python3 tools/test-animation-scheduler.py
       - name: Build firmware and enforce image identity, partition sizes and stack budgets
         env:
           LUXIO_BUILD: ${{ needs.matrix.outputs.build }}

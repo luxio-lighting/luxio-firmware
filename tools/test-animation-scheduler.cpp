@@ -6,6 +6,7 @@ extern "C" {
 #include "vendor/lua/lualib.h"
 }
 #include <cassert>
+#include <algorithm>
 #include <cstring>
 #include <cstdlib>
 #include <cstdint>
@@ -27,7 +28,12 @@ static luxio_State state;
 static uint32_t wallTime, cpuTime, cpuStep = 500;
 static uint32_t millis() { return wallTime; }
 static uint32_t esp_random() { return 1; }
-static bool psramFound() { return false; }
+static bool hasPsram;
+static bool psramFound() { return hasPsram; }
+static size_t heapBudget = 512 * 1024, largestBlock = 512 * 1024;
+static constexpr int MALLOC_CAP_INTERNAL = 1, MALLOC_CAP_8BIT = 2;
+static size_t heap_caps_get_free_size(int);
+static size_t heap_caps_get_largest_free_block(int);
 static void *ps_realloc(void *p, size_t n) { return realloc(p,n); }
 static void *ps_calloc(size_t n, size_t w) { return calloc(n,w); }
 #define strlcpy copyString
@@ -48,6 +54,8 @@ struct TaskStatus_t { uint32_t ulRunTimeCounter; };
 static void taskYIELD() { cpuTime += cpuStep; }
 static void vTaskGetInfo(void *, TaskStatus_t *s,int,int) { s->ulRunTimeCounter=cpuTime; }
 // PRODUCTION_GLOBALS
+static size_t heap_caps_get_free_size(int) { return heapBudget > luaMemory ? heapBudget - luaMemory : 0; }
+static size_t heap_caps_get_largest_free_block(int caps) { return std::min(largestBlock, heap_caps_get_free_size(caps)); }
 // PRODUCTION_STOP
 // PRODUCTION_RUNTIME
 static void step() {
@@ -58,6 +66,25 @@ static void output() {
 }
 // BULK_CASES
 int main() {
+ // A valid Lua request below 128 KiB must still leave control/radio headroom.
+ heapBudget = 16384 + 128;
+ auto *allocation = luaAllocator(nullptr, nullptr, 999, 128);
+ assert(allocation && luaMemory == 128);
+ assert(!luaAllocator(nullptr, nullptr, 0, 1));
+ assert(!luaAllocator(nullptr, allocation, 128, 129));
+ heapBudget = 0; // A radio allocation must not prevent Lua shrinking/freeing.
+ allocation = luaAllocator(nullptr, allocation, 128, 64);
+ assert(allocation && luaMemory == 64);
+ luaAllocator(nullptr, allocation, 64, 0); assert(luaMemory == 0);
+ heapBudget = 512 * 1024; largestBlock = 8192;
+ assert(!luaAllocator(nullptr, nullptr, 0, 1)); // Fragmentation, not total free.
+ largestBlock = 8192 + 64;
+ allocation = luaAllocator(nullptr, nullptr, 0, 64); assert(allocation);
+ luaAllocator(nullptr, allocation, 64, 0);
+ hasPsram = true; heapBudget = largestBlock = 0;
+ allocation = luaAllocator(nullptr, nullptr, 0, 64); assert(allocation);
+ luaAllocator(nullptr, allocation, 64, 0); assert(luaMemory == 0);
+ hasPsram = false; heapBudget = largestBlock = 512 * 1024;
  for(size_t count: {1,256,1024}) {
   state={}; state.config.led_count=count; strcpy(state.config.strip_type,"WS2812"); state.color.red=7;
   frameCapacity=count; pixels=static_cast<uint8_t (*)[6]>(calloc(count,6));
@@ -142,6 +169,16 @@ int main() {
  lua_getglobal(animation,"started");assert(lua_isnil(animation,-1));lua_pop(animation,1);
  for(int i=0;i<5 && !pixels[0][0];++i){wallTime+=34;step();assert(animation);}
  assert(pixels[0][0]==11);stopAnimation();free(pixels);
+ // Real VM growth stops before consuming the control reserve, then the existing
+ // scheduler closes the failing animation and restores a controllable color.
+ heapBudget = largestBlock = 48 * 1024;
+ pixels=static_cast<uint8_t (*)[6]>(calloc(1,6));state.color.red=23;
+ luxio_Script pressure{};pressure.source=strdup("local t={} function loop() for i=1,10000 do t[i]=string.rep('x',100)..i end end");
+ assert(startAnimation(pressure).empty());
+ unsigned pressureTurns=0;
+ while(animation){wallTime+=34;step();assert(++pressureTurns<500);assert(heap_caps_get_free_size(0)>=16384);}
+ assert(animationError[0] && luaMemory==0 && !animationPixels && pixels[0][0]==23);
+ free(pixels);heapBudget=largestBlock=512*1024;
  // Counters wrapping must not make a normal coroutine fail immediately.
  wallTime=UINT32_MAX-20;cpuTime=UINT32_MAX-1500;state.config.led_count=1;frameCapacity=1;pixels=static_cast<uint8_t (*)[6]>(calloc(1,6));
  luxio_Script wrap{};wrap.source=strdup("function loop() for i=1,3000 do local x=i*i end luxio_set_pixel_color(0,99,0,0) end");assert(startAnimation(wrap).empty());

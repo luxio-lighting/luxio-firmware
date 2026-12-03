@@ -874,3 +874,27 @@ units; they retain the locally tested Button firmware described above.
 | esp32c3 | 2,290,832 | `db98fe9064daca3bdf24acdd3a5d14a69810ef26b38493a23e1d9f0969c77748` |
 | esp32c5 | 2,498,224 | `44898fd8a5ec9cb0117f2acdae313837735d61bdf80b20b3586037b071646ebc` |
 | esp32c6 | 2,430,752 | `e60fca147509b42e843edcb37a382832a97f5b883a82b30cbe17c52b7be88086` |
+
+
+## Build 48 release preparation (2026-12-04)
+
+Build 48 protects control-request memory from runtime heap fragmentation and
+adds internal-RAM admission checks to the Lua allocator on boards without
+PSRAM. Request/response workspaces are reserved before radio startup, reused
+under the existing state mutex, and cleared after releasing decoded request
+payloads. GET_STATE checks the temporary Wi-Fi diagnostic allocation.
+
+The full host/protocol/storage suite and TypeScript check passed. Fault-injection
+regressions exercise actual workspace/control code with object allocations
+denied, malformed payload cleanup, and real Lua VM growth under limited and
+fragmented memory. Both regressions are included in the S3 CI job. The initial
+S3 application/recovery compilation passed partition and stack checks (control
+2,176/4,096 bytes). All six public targets are built by the release workflow.
+
+The user requested publication and prohibited further tests on the bedroom
+strip. No controller was flashed or used for animation testing. The pre-restart
+memory consumer remains unidentified; this is protection against known control
+allocation failure paths, not a confirmed fix for a particular leak. Large
+payloads/replies and concurrent radio allocations still require available heap.
+Matter eligibility, saved presets, configuration and manual-update behavior are
+unchanged. See [investigation details](control-memory-reserve.md).

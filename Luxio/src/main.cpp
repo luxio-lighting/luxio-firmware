@@ -48,7 +48,7 @@ extern "C" {
 #include "vendor/lua/lualib.h"
 }
 #ifndef LUXIO_BUILD
-#define LUXIO_BUILD 46
+#define LUXIO_BUILD 48
 #endif
 #ifndef LUXIO_CLOUD_URL
 #define LUXIO_CLOUD_URL "http://api.luxio.lighting"
@@ -88,6 +88,10 @@ static Preferences prefs;
 // the Bluetooth controller's fixed allocations alongside Matter.
 static luxio_State &state = *new luxio_State{};
 static SemaphoreHandle_t stateMutex;
+// Reuse these under stateMutex. Controls must not need another large contiguous
+// allocation after an animation or the radios have fragmented the heap.
+static std::unique_ptr<luxio_Request> controlRequest;
+static std::unique_ptr<luxio_Response> controlResponse;
 static httpd_handle_t httpServer;
 static mbedtls_pk_context identity;
 static String publicKey;
@@ -212,6 +216,15 @@ static void *luaAllocator(void *, void *ptr, size_t oldSize, size_t newSize) {
   if (!ptr) oldSize = 0;
   if (!newSize) { free(ptr); luaMemory -= oldSize; return nullptr; }
   if (luaMemory - oldSize + newSize > 131072) return nullptr;
+  if (!psramFound() && newSize > oldSize) {
+    // The Lua limit is a ceiling, not a reservation. Leave internal RAM for
+    // Wi-Fi/BLE, decoding the next command and encoding its state reply.
+    // Shrinking and freeing must remain possible when another task is low.
+    const size_t available = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    const size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (available < 16384 || newSize - oldSize > available - 16384 ||
+        largest < 8192 || newSize > largest - 8192) return nullptr;
+  }
   // Lua creates many small allocations, which the default allocator puts in
   // internal RAM. Keep the VM in PSRAM so Wi-Fi/Matter retain their RX buffers.
   // Do not fall back to internal RAM when a PSRAM-equipped board exhausts it.
@@ -606,9 +619,10 @@ size_t dispatch(const uint8_t *input, size_t length, std::unique_ptr<uint8_t[]> 
   if (accepted) *accepted = false;
   output.reset();
   xSemaphoreTake(stateMutex, portMAX_DELAY);
-  auto *request = new (std::nothrow) luxio_Request{};
-  auto *response = new (std::nothrow) luxio_Response{};
-  if (!request || !response) { delete request; delete response; xSemaphoreGive(stateMutex); return 0; }
+  auto *request = controlRequest.get();
+  auto *response = controlResponse.get();
+  memset(request, 0, sizeof(*request));
+  memset(response, 0, sizeof(*response));
   ScriptPtr responseScript;
   std::unique_ptr<luxio_Gradient> responseGradient;
 
@@ -1097,8 +1111,8 @@ size_t dispatch(const uint8_t *input, size_t length, std::unique_ptr<uint8_t[]> 
     strlcpy(response->animation_error, animationError, sizeof(response->animation_error));
     response->has_network_status = true;
     auto &network = response->network_status;
-    auto ap = std::make_unique<wifi_ap_record_t>();
-    network.connected = esp_wifi_sta_get_ap_info(ap.get()) == ESP_OK;
+    auto ap = std::unique_ptr<wifi_ap_record_t>(new (std::nothrow) wifi_ap_record_t{});
+    network.connected = ap && esp_wifi_sta_get_ap_info(ap.get()) == ESP_OK;
     if (network.connected) {
       network.rssi = ap->rssi; network.channel = ap->primary;
       strlcpy(network.ssid, WiFi.SSID().c_str(), sizeof(network.ssid));
@@ -1135,7 +1149,10 @@ size_t dispatch(const uint8_t *input, size_t length, std::unique_ptr<uint8_t[]> 
   }
   if (accepted) *accepted = !error.length();
   pb_release(luxio_Request_fields, request);
-  delete request; delete response;
+  // Response pointers borrow live state/scan data or the local response owners;
+  // only the decoded request owns nanopb allocations.
+  memset(request, 0, sizeof(*request));
+  memset(response, 0, sizeof(*response));
   responseScript.reset(); // Detach borrowed source before another task can replace the animation.
   xSemaphoreGive(stateMutex);
   return size;
@@ -1405,6 +1422,9 @@ void setup() {
     [](size_t count, size_t size) -> void * { return ps_calloc(count, size); }, free);
   stateMutex = xSemaphoreCreateMutex();
   if (!stateMutex) abort();
+  controlRequest.reset(new (std::nothrow) luxio_Request{});
+  controlResponse.reset(new (std::nothrow) luxio_Response{});
+  if (!controlRequest || !controlResponse) abort();
   prefs.begin("luxio", false);
   if (!LittleFS.begin(true)) abort();
   LittleFS.remove("/startup.pending");
