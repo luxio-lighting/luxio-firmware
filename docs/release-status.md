@@ -898,3 +898,30 @@ allocation failure paths, not a confirmed fix for a particular leak. Large
 payloads/replies and concurrent radio allocations still require available heap.
 Matter eligibility, saved presets, configuration and manual-update behavior are
 unchanged. See [investigation details](control-memory-reserve.md).
+
+
+## Build 48 publication (2026-12-04)
+
+Build 48 was published for all six targets on channel 0 from commit
+`c5a6943e4a24161cbfc3f10f31fcc813f16251ce` by
+[workflow 47226072612](https://github.com/luxio-lighting/luxio-firmware/actions/runs/47226072612).
+All six builds and the publication job passed, including the S3 control-workspace
+and Lua memory-pressure regressions. Independent public downloads verified all
+six signatures and all thirty flash parts: sizes, SHA-256, chip IDs, flash-size
+headers, required addresses, and application/recovery build numbers. HTTP
+manifests matched HTTPS; direct HTTP application downloads matched their signed
+hashes without redirects. S31 requires 8 MB; the other targets require 4 MB.
+
+Publication did not update or test any physical controller. No animations were
+started on the bedroom strip. This release adds memory-exhaustion protections;
+the original pre-restart memory consumer remains unconfirmed. Matter eligibility
+and manual-update behavior are unchanged.
+
+| Chip | Published application bytes | SHA-256 |
+| --- | ---: | --- |
+| esp32 | 2,308,352 | `e4039c0444c2e9bb7f63ed8bb8ec1ca3e643c21716fe2908fb2c94729a43111f` |
+| esp32s3 | 2,263,056 | `91d548fd7864ee6fd1840333184fb6e796c21a84ccd1f2498a1b9e24904c521f` |
+| esp32s31 | 3,062,560 | `370bd131cc3d15cf101a1cc2bfce4519e466a344fe16a026a2f7425e38992dd9` |
+| esp32c3 | 2,291,040 | `6ae30119543d4ffbff21b4646b8d51a261e9682cd2722f8c82cdc25ea120ded8` |
+| esp32c5 | 2,498,448 | `a79c49884199792e3db564d286d7acbe022d07a37ad70bb893a91634c66e8e90` |
+| esp32c6 | 2,430,960 | `d31bd19cc2ee3f887f30b1d2c6a5b9c34b66aca7c684275d5f67a968e28e5902` |
