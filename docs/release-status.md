@@ -943,3 +943,30 @@ bounds and nanopb round trips; the snapshot regression is included in S3 CI.
 The release workflow builds all six supported targets before publication.
 No physical controller is flashed or used for testing as part of this release.
 Manual updates and Matter eligibility are unchanged.
+
+
+## Build 49 publication (2026-12-04)
+
+Build 49 was published for all six targets on channel 0 from commit
+`e1cec80a00303cd10e273f8d287f7c2780a6f97a` by
+[workflow 47324964900](https://github.com/luxio-lighting/luxio-firmware/actions/runs/47324964900).
+All target builds and publication passed, including the S3 allocation-free
+memory snapshot regression, control/Lua memory-pressure checks, and S31 crypto
+checks. Independent public downloads verified all six signatures and all thirty
+flash parts: sizes, SHA-256, chip IDs, flash-size headers, partition addresses,
+and application/recovery build numbers. HTTP manifests matched HTTPS; direct
+HTTP OTA application downloads matched their signed hashes without redirects.
+
+This publishes the memory breakdown used by iOS build 68. Matter, Wi-Fi,
+Bluetooth and HTTP API remain labelled startup estimates; System contains the
+unattributed remainder. No physical device was flashed or used for testing.
+Updates remain manual. Web and Android UI changes are pending user approval.
+
+| Chip | Published application bytes | SHA-256 |
+| --- | ---: | --- |
+| esp32 | 2,309,376 | `12e1f35ab67b17bd6ea320908aa56a4ceaf6b2e5b5a66031d81c5ff1f680ce66` |
+| esp32s3 | 2,264,144 | `93e38163b73b317c12bd3d8dacb65e6cf9d96807982adfcf051437bc88569396` |
+| esp32s31 | 3,063,616 | `da901c73e8e7f80f81c745084d4341d871478615aabc16e94cea2fe3245b95a6` |
+| esp32c3 | 2,292,112 | `e164dc2dd71f785e5e7eb5598902ee9213d152f93450c2e1f3dc0f10a74e96d7` |
+| esp32c5 | 2,499,520 | `c2d0dcd2f93d22b51d640b9328a614d037dc6abec1889ee3a402d60d6bdca18d` |
+| esp32c6 | 2,432,032 | `6f5f555bb848090cd9f599812714ef766b698f317d6aaa6cbd3fd83fb890624e` |
