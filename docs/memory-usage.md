@@ -62,7 +62,7 @@ boots and responds to three state requests. Physical RAM was 540672 bytes
 back and SHA-256 verified; NVS settings/identity and saved presets were unchanged.
 A complete pre-flash backup was saved locally. No lighting commands were sent.
 
-## Physical capacity accounting (build 51, not yet released)
+## Physical capacity accounting (build 51)
 
 | Target | Main SRAM | RTC / low-power SRAM |
 | --- | ---: | ---: |

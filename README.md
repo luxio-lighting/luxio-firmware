@@ -486,7 +486,7 @@ physical flashing still require testing on an S31 board.
 Build 49 reports memory usage for LEDs, Animations, Controls and a separate
 Matter estimate, plus Wi-Fi, Bluetooth and HTTP API estimates. See [memory telemetry](docs/memory-usage.md) for accounting and
 limits. The snapshot includes heap RAM and PSRAM without double counting.
-Build 51 (not yet released) also reports physical SRAM and PSRAM capacities, RAM-resident
+Build 51 also reports physical SRAM and PSRAM capacities, RAM-resident
 firmware code, static data and reserved memory, so clients can show the complete
 RAM total instead of only allocatable heap.
 

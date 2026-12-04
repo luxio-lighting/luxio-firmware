@@ -1057,3 +1057,33 @@ component dependency for the new physical PSRAM query. The other five targets
 passed. The dependency is now declared; the local source-built ESP32 application
 passes at 2,309,808 bytes with control stack usage 2,160/4,096 bytes. A new complete
 six-target workflow must pass before publication.
+
+
+## Build 51 publication (2026-12-04)
+
+Build 51 was published for all six targets on channel 0 from commit
+`ab856f8839fda28d1543409e05d41f8c92534bcc` by
+[workflow 47352997825](https://github.com/luxio-lighting/luxio-firmware/actions/runs/47352997825).
+All builds and publication passed after the original ESP32 PSRAM dependency fix.
+Independent downloads verified all six signed manifests and all thirty flash
+parts: SHA-256, sizes, chip IDs, flash-size headers, partition addresses and
+application/recovery build numbers. HTTP manifests matched HTTPS; direct HTTP
+OTA downloads matched the signed application hashes without redirects.
+
+Updates remain manual. The USB LX0001 already runs the verified local S3 build
+51. No other devices were flashed during publication. iOS build 71 is installed
+on the user's iPhone. The matching memory section is now live in Luxio Studio
+from commit `ad2c4159c14fc2bb0414a5f5fc4274cc5160c399` via
+[workflow 47350860326](https://github.com/luxio-lighting/studio.luxio.lighting/actions/runs/47350860326).
+Studio's 57 tests, production build and browser layout check passed; the live
+entrypoint JavaScript and CSS hashes match the tested local production build.
+Android UI changes remain pending approval.
+
+| Chip | Published application bytes | SHA-256 |
+| --- | ---: | --- |
+| esp32 | 2,309,808 | `7870505d2c945432c8d05a865d5e3037d22f2e505801dd1664bfcaafc103c2f0` |
+| esp32s3 | 2,264,624 | `a86683e139b144eea3aefe5a92df3b29e056a04799e11e5e2b079461ec3d8f4f` |
+| esp32s31 | 3,064,288 | `2112cbbca8a78dc44d526a1281db514b1f393d3d0943925dc2a653ca169deb46` |
+| esp32c3 | 2,292,832 | `0500adc0cdd98d2829916be9594bf0edd4ec04217c68428b89219b036c806fc0` |
+| esp32c5 | 2,500,240 | `9c54bbf73354185d34a1bd45c28be43cd4f938ad204fb0170bcdc9d5a7bef93a` |
+| esp32c6 | 2,432,768 | `38c4c6a73ce06ed85ae89304f259915f08d59e56a7dc19cbdf38902453bde93a` |
