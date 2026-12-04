@@ -1049,3 +1049,11 @@ build 51, unchanged configuration and a balanced physical total of 540672 bytes:
 254380 heap, 99328 RAM code, 116608 static data and 70356 reserved. No lighting
 commands were sent. The user authorized publication; all six CI targets must
 pass before the workflow publishes channel 0. Updates remain manual.
+
+
+The first build 51 publication attempt (workflow 47349903750) was blocked before
+uploading: the original ESP32 source profile needed an explicit `esp_psram`
+component dependency for the new physical PSRAM query. The other five targets
+passed. The dependency is now declared; the local source-built ESP32 application
+passes at 2,309,808 bytes with control stack usage 2,160/4,096 bytes. A new complete
+six-target workflow must pass before publication.
