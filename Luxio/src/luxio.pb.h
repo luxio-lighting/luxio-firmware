@@ -84,7 +84,7 @@ typedef struct _luxio_ButtonConfig {
     luxio_ButtonPressAction press;
 } luxio_ButtonConfig;
 
-/* Omitted feature settings retain their current value. Both default enabled. */
+/* Omitted feature settings retain their current value. All default enabled. */
 typedef struct _luxio_FeatureConfig {
     bool enabled;
 } luxio_FeatureConfig;
@@ -103,6 +103,8 @@ typedef struct _luxio_Config {
     luxio_FeatureConfig matter;
     bool has_button;
     luxio_ButtonConfig button;
+    bool has_bluetooth;
+    luxio_FeatureConfig bluetooth; /* Default on; changes require a restart. */
 } luxio_Config;
 
 typedef struct _luxio_Wifi {
@@ -229,8 +231,8 @@ typedef struct _luxio_NetworkStatus {
 } luxio_NetworkStatus;
 
 /* Allocatable runtime RAM across all heaps, including PSRAM. Snapshot at GET_STATE.
- Named allocations are a subset of used bytes; the remainder is System & networking,
- including radio stacks, allocator overhead and temporary allocations.
+ Named allocations are a subset of used bytes; the remainder is System,
+ including untracked stacks, allocator overhead and temporary allocations.
  Matter, Wi-Fi, Bluetooth and HTTP are bounded startup heap deltas, not exact live SDK accounting. */
 typedef struct _luxio_MemoryUsage {
     uint32_t total;
@@ -323,7 +325,7 @@ extern "C" {
 #define luxio_RelayConfig_init_default           {0, 0, 0}
 #define luxio_ButtonConfig_init_default          {0, 0, _luxio_ButtonPressAction_MIN}
 #define luxio_FeatureConfig_init_default         {0}
-#define luxio_Config_init_default                {"", "", 0, 0, 0, false, luxio_RelayConfig_init_default, false, luxio_FeatureConfig_init_default, false, luxio_FeatureConfig_init_default, false, luxio_ButtonConfig_init_default}
+#define luxio_Config_init_default                {"", "", 0, 0, 0, false, luxio_RelayConfig_init_default, false, luxio_FeatureConfig_init_default, false, luxio_FeatureConfig_init_default, false, luxio_ButtonConfig_init_default, false, luxio_FeatureConfig_init_default}
 #define luxio_Wifi_init_default                  {"", ""}
 #define luxio_WifiNetwork_init_default           {"", 0, 0}
 #define luxio_AnimationParameter_init_default    {"", 0, 0, 0, 0, 0, 0}
@@ -339,7 +341,7 @@ extern "C" {
 #define luxio_RelayConfig_init_zero              {0, 0, 0}
 #define luxio_ButtonConfig_init_zero             {0, 0, _luxio_ButtonPressAction_MIN}
 #define luxio_FeatureConfig_init_zero            {0}
-#define luxio_Config_init_zero                   {"", "", 0, 0, 0, false, luxio_RelayConfig_init_zero, false, luxio_FeatureConfig_init_zero, false, luxio_FeatureConfig_init_zero, false, luxio_ButtonConfig_init_zero}
+#define luxio_Config_init_zero                   {"", "", 0, 0, 0, false, luxio_RelayConfig_init_zero, false, luxio_FeatureConfig_init_zero, false, luxio_FeatureConfig_init_zero, false, luxio_ButtonConfig_init_zero, false, luxio_FeatureConfig_init_zero}
 #define luxio_Wifi_init_zero                     {"", ""}
 #define luxio_WifiNetwork_init_zero              {"", 0, 0}
 #define luxio_AnimationParameter_init_zero       {"", 0, 0, 0, 0, 0, 0}
@@ -375,6 +377,7 @@ extern "C" {
 #define luxio_Config_wifi_tag                    7
 #define luxio_Config_matter_tag                  8
 #define luxio_Config_button_tag                  9
+#define luxio_Config_bluetooth_tag               10
 #define luxio_Wifi_ssid_tag                      1
 #define luxio_Wifi_password_tag                  2
 #define luxio_WifiNetwork_ssid_tag               1
@@ -531,13 +534,15 @@ X(a, STATIC,   SINGULAR, UINT32,   channel,           5) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  relay,             6) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  wifi,              7) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  matter,            8) \
-X(a, STATIC,   OPTIONAL, MESSAGE,  button,            9)
+X(a, STATIC,   OPTIONAL, MESSAGE,  button,            9) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  bluetooth,        10)
 #define luxio_Config_CALLBACK NULL
 #define luxio_Config_DEFAULT NULL
 #define luxio_Config_relay_MSGTYPE luxio_RelayConfig
 #define luxio_Config_wifi_MSGTYPE luxio_FeatureConfig
 #define luxio_Config_matter_MSGTYPE luxio_FeatureConfig
 #define luxio_Config_button_MSGTYPE luxio_ButtonConfig
+#define luxio_Config_bluetooth_MSGTYPE luxio_FeatureConfig
 
 #define luxio_Wifi_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, STRING,   ssid,              1) \
@@ -768,14 +773,14 @@ extern const pb_msgdesc_t luxio_Response_msg;
 #define luxio_AnimationParameter_size            74
 #define luxio_ButtonConfig_size                  10
 #define luxio_Color_size                         36
-#define luxio_Config_size                        124
+#define luxio_Config_size                        128
 #define luxio_FeatureConfig_size                 2
 #define luxio_Gradient_size                      2458
 #define luxio_MemoryUsage_size                   62
 #define luxio_NetworkStatus_size                 256
 #define luxio_RelayConfig_size                   10
 #define luxio_SavedColor_size                    141
-#define luxio_State_size                         4626
+#define luxio_State_size                         4631
 #define luxio_WifiNetwork_size                   42
 #define luxio_Wifi_size                          100
 

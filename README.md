@@ -5,9 +5,9 @@ The firmware matrix includes Matter and a fixed Wi-Fi recovery loader. Firmware 
 ```sh
 # For a fresh checkout, install Arduino CLI, then:
 tools/bootstrap-firmware.sh
-LUXIO_BUILD=49 tools/build-firmware.sh all
+LUXIO_BUILD=50 tools/build-firmware.sh all
 # Or build just one target:
-LUXIO_BUILD=49 tools/build-firmware.sh esp32
+LUXIO_BUILD=50 tools/build-firmware.sh esp32
 ```
 
 The Arduino SDK is local to this repository in `.sdk/`. The bootstrap creates it from official packages. No shared SDK link or sibling checkout is used. Standard host tools (Arduino CLI, Python 3 and a C++ compiler) must be installed.
@@ -494,3 +494,23 @@ memory headroom for controls and networking, rather than relying only on its
 before use. Large uploads and replies still require available memory; this does
 not promise that every command can succeed under arbitrary memory exhaustion.
 See [validation and limits](docs/control-memory-reserve.md).
+
+
+## Optional Bluetooth (build 50)
+
+Bluetooth defaults on for new devices and existing saved configurations. Set
+`Config.bluetooth.enabled` to false with `SET_CONFIG` to disable discovery and
+control over Bluetooth after a restart. The firmware skips the Bluetooth stack,
+service, queues and worker startup; its memory-usage entry becomes zero. Wi-Fi,
+USB and Matter over IP remain available according to their own settings.
+
+Omitting `Config.bluetooth` retains the saved choice, including edits from older
+clients. Explicit false is persisted as a present feature message. Radio changes
+require a saved configuration; preview requests cannot restart the device.
+Re-enable Bluetooth over Wi-Fi or USB. Turning both radios off leaves USB as the
+control path. Radio-setting restarts save and restore the current output along with the new
+settings, so disabling Bluetooth does not turn an off strip on or replace its color.
+
+The host regression exercises on-by-default migration, persisted off, legacy
+edits, restart scheduling and disabled-startup allocation avoidance. The USB-attached LX0001 was flashed and verified on build 50 with Bluetooth
+enabled, settings/identity/presets intact. No physical radio toggle was tested.

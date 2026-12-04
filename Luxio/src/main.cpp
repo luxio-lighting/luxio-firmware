@@ -49,7 +49,7 @@ extern "C" {
 #include "vendor/lua/lualib.h"
 }
 #ifndef LUXIO_BUILD
-#define LUXIO_BUILD 49
+#define LUXIO_BUILD 50
 #endif
 #ifndef LUXIO_CLOUD_URL
 #define LUXIO_CLOUD_URL "http://api.luxio.lighting"
@@ -501,7 +501,7 @@ static bool validId(const char *id) {
   return true;
 }
 struct ScriptPage { uint32_t offset; uint32_t *next; };
-// Save output only for a firmware update, never for ordinary lighting changes.
+// Save output for an explicit firmware update or radio-setting restart, never for ordinary lighting changes.
 // Stream the Lua source directly to flash: do not allocate another 16 KiB copy.
 static bool saveUpdateState() {
   auto snapshot = std::unique_ptr<luxio_Response>(new (std::nothrow) luxio_Response{});
@@ -684,6 +684,7 @@ size_t dispatch(const uint8_t *input, size_t length, std::unique_ptr<uint8_t[]> 
       // Old clients do not know this field; ordinary settings edits retain it.
       if (!c.has_wifi) { c.has_wifi = true; c.wifi = state.config.wifi; }
       if (!c.has_matter) { c.has_matter = true; c.matter = state.config.matter; }
+      if (!c.has_bluetooth) { c.has_bluetooth = true; c.bluetooth = state.config.bluetooth; }
       if (radioRestartAt) { error = "Radio settings are restarting the device"; break; }
       if (!c.has_relay) { c.has_relay = state.config.has_relay; c.relay = state.config.relay; }
       if (!c.has_button) { c.has_button = true; c.button = state.config.button; }
@@ -794,7 +795,8 @@ size_t dispatch(const uint8_t *input, size_t length, std::unique_ptr<uint8_t[]> 
         }
         memset(transition->displayed, 0, frameCapacity * 6); transition->active = false;
       }
-      const bool radioChanged = c.wifi.enabled != state.config.wifi.enabled || c.matter.enabled != state.config.matter.enabled;
+      const bool radioChanged = c.wifi.enabled != state.config.wifi.enabled || c.matter.enabled != state.config.matter.enabled || c.bluetooth.enabled != state.config.bluetooth.enabled;
+      if (request->config_preview && radioChanged) { error = "Save radio settings to restart Luxio"; break; }
 #if !LUXIO_LED_SPI_DMA
       if (strcmp(c.strip_type, state.config.strip_type)) {
         rmt_bytes_encoder_config_t encoding = {};
@@ -812,12 +814,22 @@ size_t dispatch(const uint8_t *input, size_t length, std::unique_ptr<uint8_t[]> 
       }
 #endif
       strlcpy(c.name, name.c_str(), sizeof(c.name));
+      // Preserve current output through this explicit radio restart, including
+      // the new settings. Keep the live configuration unchanged if staging fails.
+      if (radioChanged) {
+        const auto previousConfig = state.config;
+        state.config = c;
+        const bool staged = saveUpdateState();
+        state.config = previousConfig;
+        if (!staged) { error = "Unable to save restart state"; break; }
+      }
       uint8_t saved[luxio_Config_size], previous[luxio_Config_size];
       auto encoder = pb_ostream_from_buffer(saved, sizeof(saved));
       if (!pb_encode(&encoder, luxio_Config_fields, &c)) { error = "Unable to encode settings"; break; }
       const size_t previousSize = prefs.getBytesLength("config");
       const bool unchanged = previousSize == encoder.bytes_written && prefs.getBytes("config", previous, previousSize) == previousSize && !memcmp(previous, saved, previousSize);
       if (!request->config_preview && !unchanged && prefs.putBytes("config", saved, encoder.bytes_written) != encoder.bytes_written) { error = "Unable to save settings"; break; }
+      if (radioChanged && !prefs.putBool("resume-output", true)) { error = "Unable to save restart resume flag"; break; }
       const bool nameChanged = strcmp(c.name, state.config.name) != 0;
       state.config = c; animationFrameReady = true; // Apply relay changes even during a long frame.
       if (nameChanged) setBluetoothName(state.config.name);
@@ -1529,6 +1541,7 @@ void setup() {
   if (!state.config.has_button) { state.config.has_button = true; state.config.button = {false, 18, luxio_ButtonPressAction_TOGGLE_POWER}; }
   if (!state.config.has_wifi) { state.config.has_wifi = true; state.config.wifi.enabled = true; }
   if (!state.config.has_matter) { state.config.has_matter = true; state.config.matter.enabled = true; }
+  if (!state.config.has_bluetooth) { state.config.has_bluetooth = true; state.config.bluetooth.enabled = true; }
   // Size all three frames for this strip rather than reserving 18 KiB for 1024 LEDs.
   frameCapacity = state.config.led_count;
 #if LUXIO_INTERNAL_RAM_RADIOS
@@ -1676,12 +1689,14 @@ void setup() {
   httpMemoryEstimate = freeBeforeHttp > freeAfterHttp ? freeBeforeHttp - freeAfterHttp : 0;
   xSemaphoreGive(stateMutex);
   }
+  if (state.config.bluetooth.enabled) {
   const size_t freeBeforeBluetooth = heap_caps_get_free_size(0);
   startBluetooth(state.config.name);
   const size_t freeAfterBluetooth = heap_caps_get_free_size(0);
   xSemaphoreTake(stateMutex, portMAX_DELAY);
   bluetoothMemoryEstimate = freeBeforeBluetooth > freeAfterBluetooth ? freeBeforeBluetooth - freeAfterBluetooth : 0;
   xSemaphoreGive(stateMutex);
+  }
   // Start Matter/cloud only after radio and HTTP measurements to avoid overlap.
   if (state.config.wifi.enabled) xTaskCreate(cloudTask, "luxio-cloud", LUXIO_INTERNAL_RAM_RADIOS ? 8192 : 12288, nullptr, 1, nullptr);
   // Reaching initialized local controls acknowledges the completed request.

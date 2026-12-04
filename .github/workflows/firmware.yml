@@ -9,7 +9,7 @@ on:
         description: Firmware build number (increase for each new release)
         type: number
         required: true
-        default: 49
+        default: 50
       publish:
         description: Upload binaries to MongoDB through the API and register updates
         type: boolean
@@ -89,6 +89,7 @@ jobs:
         run: |
           python3 tools/test-control-workspace.py
           python3 tools/test-memory-usage.py
+          python3 tools/test-bluetooth-settings.py
           python3 tools/test-animation-scheduler.py
       - name: Build firmware and enforce image identity, partition sizes and stack budgets
         env:

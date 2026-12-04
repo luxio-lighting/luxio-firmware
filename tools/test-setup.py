@@ -49,11 +49,13 @@ static bool pb_encode(Stream *stream, int, Config *config) {
 }
 struct {
   uint8_t bytes[luxio_Config_size] = {}; size_t size = 0; int writes = 0;
+  bool putBool(const char *, bool) { return true; }
   size_t getBytesLength(const char *) { return size; }
   size_t getBytes(const char *, void *out, size_t n) { memcpy(out, bytes, n); return n; }
   size_t putBytes(const char *, const void *in, size_t n) { memcpy(bytes, in, n); size = n; writes++; return n; }
 } prefs;
 static std::string persist(Request *request, Config c) {
+  const bool radioChanged = false;
   std::string error;
   do {
     // PERSISTENCE

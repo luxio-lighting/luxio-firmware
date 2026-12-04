@@ -23,6 +23,7 @@ export class Device {
     this.state.supportedStripTypes = [...simulatorStripTypes];
     this.state.config.wifi ??= { enabled: true };
     this.state.config.matter ??= { enabled: true };
+    this.state.config.bluetooth ??= { enabled: true };
     this.state.parameters = []; this.state.animationPreview = [];
     this.state.scriptName = ''; this.state.activeScriptId = '';
     this.state.activeColorId ||= ''; this.state.activeGradientId ||= '';
@@ -50,7 +51,7 @@ export class Device {
         case 3: {
           const config = configSchema.parse(request.config);
           if (!simulatorStripTypes.includes(config.stripType)) throw new Error('Unsupported strip type');
-          config.wifi ??= this.state.config.wifi; config.matter ??= this.state.config.matter;
+          config.wifi ??= this.state.config.wifi; config.matter ??= this.state.config.matter; config.bluetooth ??= this.state.config.bluetooth;
           config.relay ??= this.state.config.relay;
           config.button ??= this.state.config.button;
           if (config.stripType !== this.state.config.stripType || config.ledCount !== this.state.config.ledCount || config.gpio !== this.state.config.gpio) {

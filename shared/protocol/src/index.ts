@@ -21,6 +21,7 @@ export const configSchema = z.object({
   channel: z.number().int().min(0).max(100),
   wifi: z.object({ enabled: z.boolean() }).nullish(),
   matter: z.object({ enabled: z.boolean() }).nullish(),
+  bluetooth: z.object({ enabled: z.boolean() }).nullish(),
   button: z.object({ enabled: z.boolean(), gpio: z.number().int().min(0).max(61), press: z.union([z.literal(0), z.literal(1)]) }).nullish(),
   relay: z.object({ enabled: z.boolean(), gpio: z.number().int().min(0).max(61), inverted: z.boolean() }).nullish(),
 });

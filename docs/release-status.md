@@ -970,3 +970,31 @@ Updates remain manual. Web and Android UI changes are pending user approval.
 | esp32c3 | 2,292,112 | `e164dc2dd71f785e5e7eb5598902ee9213d152f93450c2e1f3dc0f10a74e96d7` |
 | esp32c5 | 2,499,520 | `c2d0dcd2f93d22b51d640b9328a614d037dc6abec1889ee3a402d60d6bdca18d` |
 | esp32c6 | 2,432,032 | `6f5f555bb848090cd9f599812714ef766b698f317d6aaa6cbd3fd83fb890624e` |
+
+
+## Build 50 preparation — optional Bluetooth (2026-12-04)
+
+`Config.bluetooth` (field 10) defaults enabled when absent from saved settings.
+Explicit false persists, and clients omitting the field retain the current
+choice. GET_STATE includes the field so clients can detect support. Applying a
+radio change requires Save and schedules a restart after the response. Radio
+restarts stage the current output and new settings using the existing CRC-checked
+startup file and resume flag; staging failure leaves the live configuration
+unchanged. Ordinary lighting operations still do not write startup snapshots.
+
+When disabled, startup skips the BLE stack, service, queues and worker entirely;
+Bluetooth's estimated heap entry is zero. Matter uses Wi-Fi/IP and retains its
+existing eligibility policy. Wi-Fi and USB can enable Bluetooth again. This
+change does not alter radio settings on any deployed controller.
+
+Local validation covers default migration, persisted off, legacy omission,
+preview rejection, restart staging and failure, plus enabled/disabled startup.
+The full host/protocol/storage suite and TypeScript check passed. iOS UI tests
+exercise saving off/on and confirmation when disconnecting a Bluetooth session.
+The local S3 application/recovery build passed partition and stack checks
+(control path 2,160/4,096 bytes). The USB-attached LX0001 24V was fully backed up,
+then its application partition was flashed to local build 50. SHA-256 readback
+and unchanged settings/preset regions were verified; three USB responses confirmed
+build 50, unchanged identity/configuration, 61 LEDs and Bluetooth enabled. No
+physical Bluetooth disable/enable cycle has been performed. The user authorized
+public firmware 50 publication; the six-target CI build is the release gate.
