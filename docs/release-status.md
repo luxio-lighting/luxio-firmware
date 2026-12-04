@@ -925,3 +925,21 @@ and manual-update behavior are unchanged.
 | esp32c3 | 2,291,040 | `6ae30119543d4ffbff21b4646b8d51a261e9682cd2722f8c82cdc25ea120ded8` |
 | esp32c5 | 2,498,448 | `a79c49884199792e3db564d286d7acbe022d07a37ad70bb893a91634c66e8e90` |
 | esp32c6 | 2,430,960 | `d31bd19cc2ee3f887f30b1d2c6a5b9c34b66aca7c684275d5f67a968e28e5902` |
+
+
+## Build 49 release preparation (2026-12-04)
+
+Build 49 adds allocation-free GET_STATE memory telemetry: total/free heap,
+tracked LEDs, Lua animations and reserved Controls, plus separate estimated
+Matter, Wi-Fi, Bluetooth and HTTP API allocations. Clients derive System as
+the remainder. PSRAM is included once. Radio/API categories use bounded startup
+heap deltas and are explicitly marked as estimates, not exact live SDK ownership.
+The cloud task starts after Bluetooth initialization so Matter startup cannot
+overlap the other startup measurements. See [accounting limits](memory-usage.md).
+
+The local S3 application/recovery build and stack checks passed. Host regressions
+cover the real snapshot code, aggregate RAM/PSRAM, zero categories, estimate
+bounds and nanopb round trips; the snapshot regression is included in S3 CI.
+The release workflow builds all six supported targets before publication.
+No physical controller is flashed or used for testing as part of this release.
+Manual updates and Matter eligibility are unchanged.

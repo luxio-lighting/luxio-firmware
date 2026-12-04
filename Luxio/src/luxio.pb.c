@@ -48,6 +48,9 @@ PB_BIND(luxio_Request, luxio_Request, 4)
 PB_BIND(luxio_NetworkStatus, luxio_NetworkStatus, AUTO)
 
 
+PB_BIND(luxio_MemoryUsage, luxio_MemoryUsage, AUTO)
+
+
 PB_BIND(luxio_Response, luxio_Response, 4)
 
 

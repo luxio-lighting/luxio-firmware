@@ -48,6 +48,8 @@ int main() {
   }
   luxio_Response response = luxio_Response_init_zero;
   response.id = 42; response.script = &script;
+  response.has_memory_usage = true;
+  response.memory_usage = {262144, 65536, 16384, 24576, 8192, 32768, true, 49152, true, 24576, true, 16384, true};
   response.has_network_status = true;
   response.network_status.connected = true;
   memset(response.network_status.ssid, 's', 32);
@@ -70,6 +72,12 @@ int main() {
   auto decoder = pb_istream_from_buffer(bytes, encoder.bytes_written);
   assert(pb_decode(&decoder, luxio_Response_fields, &decoded));
   assert(decoded.script && !strcmp(decoded.script->source, script.source));
+  assert(decoded.has_memory_usage && decoded.memory_usage.total == 262144 && decoded.memory_usage.free == 65536);
+  assert(decoded.memory_usage.bluetooth == 24576 && decoded.memory_usage.bluetooth_estimated);
+  assert(decoded.memory_usage.http == 16384 && decoded.memory_usage.http_estimated);
+  assert(decoded.memory_usage.wifi == 49152 && decoded.memory_usage.wifi_estimated);
+  assert(decoded.memory_usage.matter == 32768 && decoded.memory_usage.matter_estimated);
+  assert(decoded.memory_usage.leds == 16384 && decoded.memory_usage.animations == 24576 && decoded.memory_usage.controls == 8192);
   assert(decoded.has_network_status && decoded.network_status.connected);
   assert(strlen(decoded.network_status.ssid) == 32);
   assert(!strcmp(decoded.network_status.gateway, "192.0.2.1"));

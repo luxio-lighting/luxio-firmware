@@ -5,9 +5,9 @@ The firmware matrix includes Matter and a fixed Wi-Fi recovery loader. Firmware 
 ```sh
 # For a fresh checkout, install Arduino CLI, then:
 tools/bootstrap-firmware.sh
-LUXIO_BUILD=48 tools/build-firmware.sh all
+LUXIO_BUILD=49 tools/build-firmware.sh all
 # Or build just one target:
-LUXIO_BUILD=48 tools/build-firmware.sh esp32
+LUXIO_BUILD=49 tools/build-firmware.sh esp32
 ```
 
 The Arduino SDK is local to this repository in `.sdk/`. The bootstrap creates it from official packages. No shared SDK link or sibling checkout is used. Standard host tools (Arduino CLI, Python 3 and a C++ compiler) must be installed.
@@ -482,6 +482,10 @@ physical flashing still require testing on an S31 board.
 
 
 ## Control memory protection
+
+Build 49 reports memory usage for LEDs, Animations, Controls and a separate
+Matter estimate, plus Wi-Fi, Bluetooth and HTTP API estimates. See [memory telemetry](docs/memory-usage.md) for accounting and
+limits. The snapshot includes usable heap RAM and PSRAM without double counting.
 
 Build 48 reserves and reuses the control-request and response workspaces before
 radios start. On controllers without PSRAM, Lua growth must also leave internal

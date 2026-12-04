@@ -20,6 +20,7 @@
 #include <memory>
 #include <math.h>
 #include <atomic>
+#include <algorithm>
 #include <esp_heap_caps.h>
 #include <esp_http_server.h>
 #include <esp_ota_ops.h>
@@ -48,7 +49,7 @@ extern "C" {
 #include "vendor/lua/lualib.h"
 }
 #ifndef LUXIO_BUILD
-#define LUXIO_BUILD 48
+#define LUXIO_BUILD 49
 #endif
 #ifndef LUXIO_CLOUD_URL
 #define LUXIO_CLOUD_URL "http://api.luxio.lighting"
@@ -96,6 +97,9 @@ static httpd_handle_t httpServer;
 static mbedtls_pk_context identity;
 static String publicKey;
 static String pairingCode, pairingQr;
+static size_t bluetoothMemoryEstimate, httpMemoryEstimate;
+static size_t wifiMemoryEstimate; // Wi-Fi startup heap delta; excludes Matter and HTTP.
+static size_t matterMemoryEstimate; // Startup heap delta; SDK ownership is not exposed.
 static uint8_t (*pixels)[6]; // One allocation contains target, displayed and fade-origin frames.
 static uint32_t frameCapacity;
 static std::unique_ptr<OutputTransition> transition;
@@ -1133,6 +1137,32 @@ size_t dispatch(const uint8_t *input, size_t length, std::unique_ptr<uint8_t[]> 
     network.internal_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     network.internal_largest_block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     network.disconnect_count = wifiDisconnectCount.load(); network.last_disconnect_reason = wifiDisconnectReason.load();
+    // One heap snapshot includes internal RAM, byte-accessible IRAM and PSRAM
+    // without counting overlapping capability classes twice. No allocations.
+    multi_heap_info_t heap{};
+    heap_caps_get_info(&heap, 0);
+    response->has_memory_usage = true;
+    auto &memory = response->memory_usage;
+    memory.total = heap.total_allocated_bytes + heap.total_free_bytes;
+    memory.free = heap.total_free_bytes;
+    if (pixels) memory.leds += heap_caps_get_allocated_size(pixels);
+    if (ledBytes) memory.leds += heap_caps_get_allocated_size(ledBytes);
+    if (transition) memory.leds += heap_caps_get_allocated_size(transition.get());
+    memory.animations = luaMemory;
+    if (animationPixels) memory.animations += heap_caps_get_allocated_size(animationPixels);
+    if (activeAnimationSource) memory.animations += heap_caps_get_allocated_size(activeAnimationSource);
+    memory.controls = heap_caps_get_allocated_size(controlRequest.get()) +
+      heap_caps_get_allocated_size(controlResponse.get()) + heap_caps_get_allocated_size(&state);
+    const size_t tracked = size_t(memory.leds) + memory.animations + memory.controls;
+    const size_t remaining = heap.total_allocated_bytes > tracked ? heap.total_allocated_bytes - tracked : 0;
+    memory.wifi = std::min<size_t>(wifiMemoryEstimate, remaining);
+    memory.wifi_estimated = wifiMemoryEstimate != 0;
+    memory.bluetooth = std::min<size_t>(bluetoothMemoryEstimate, remaining - memory.wifi);
+    memory.bluetooth_estimated = bluetoothMemoryEstimate != 0;
+    memory.http = std::min<size_t>(httpMemoryEstimate, remaining - memory.wifi - memory.bluetooth);
+    memory.http_estimated = httpMemoryEstimate != 0;
+    memory.matter = std::min<size_t>(matterMemoryEstimate, remaining - memory.wifi - memory.bluetooth - memory.http);
+    memory.matter_estimated = matterMemoryEstimate != 0;
   }
   if (error.length()) strlcpy(response->error, error.c_str(), sizeof(response->error));
   // Keep the reset acknowledgement small enough to send before restart, even
@@ -1243,6 +1273,7 @@ static void cloudTask(void *) {
       xSemaphoreTake(stateMutex, portMAX_DELAY);
       const bool on = state.on; const uint32_t brightness = state.brightness;
       xSemaphoreGive(stateMutex);
+      const size_t freeBeforeMatter = heap_caps_get_free_size(0);
       if (!matterLight.begin(on, {0, 0, 254}, constrain((brightness * 254 + 128) / 256, 1, 254), 370)) abort();
       matterLight.onIdentify([](bool enabled) {
         xSemaphoreTake(stateMutex, portMAX_DELAY);
@@ -1289,6 +1320,10 @@ static void cloudTask(void *) {
         pairingCode = manual; pairingQr = qr;
         xSemaphoreGive(stateMutex);
       }
+      const size_t freeAfterMatter = heap_caps_get_free_size(0);
+      xSemaphoreTake(stateMutex, portMAX_DELAY);
+      matterMemoryEstimate = freeBeforeMatter > freeAfterMatter ? freeBeforeMatter - freeAfterMatter : 0;
+      xSemaphoreGive(stateMutex);
       matterStarted = true;
     }
 #endif
@@ -1610,6 +1645,7 @@ void setup() {
   // The strip is externally powered: keep the radio awake for local controls
   // and Matter, and choose the strongest AP across all channels on each join.
   if (state.config.wifi.enabled) {
+  const size_t freeBeforeWifi = heap_caps_get_free_size(0);
   wifiNetworks.reset(new (std::nothrow) luxio_WifiNetwork[32]{});
   if (!wifiNetworks) abort();
   WiFi.setSleep(false);
@@ -1627,14 +1663,27 @@ void setup() {
   WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true);
   wifiSsid = prefs.getString("ssid"); wifiPassword = prefs.getString("password");
   if (wifiSsid.length()) WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
+  const size_t freeAfterWifi = heap_caps_get_free_size(0);
+  wifiMemoryEstimate = freeBeforeWifi > freeAfterWifi ? freeBeforeWifi - freeAfterWifi : 0;
+  const size_t freeBeforeHttp = heap_caps_get_free_size(0);
   httpd_config_t config = HTTPD_DEFAULT_CONFIG(); config.stack_size = 8192; config.max_uri_handlers = 6; config.lru_purge_enable = true;
   if (httpd_start(&httpServer, &config) != ESP_OK) abort();
   httpd_uri_t api = {}; api.uri = "/api"; api.method = HTTP_POST; api.handler = httpHandler; httpd_register_uri_handler(httpServer, &api);
   api.method = HTTP_OPTIONS; httpd_register_uri_handler(httpServer, &api);
   httpd_uri_t websocket = {}; websocket.uri = "/api/ws"; websocket.method = HTTP_GET; websocket.handler = websocketHandler; websocket.is_websocket = true; httpd_register_uri_handler(httpServer, &websocket);
-  xTaskCreate(cloudTask, "luxio-cloud", LUXIO_INTERNAL_RAM_RADIOS ? 8192 : 12288, nullptr, 1, nullptr);
+  const size_t freeAfterHttp = heap_caps_get_free_size(0);
+  xSemaphoreTake(stateMutex, portMAX_DELAY);
+  httpMemoryEstimate = freeBeforeHttp > freeAfterHttp ? freeBeforeHttp - freeAfterHttp : 0;
+  xSemaphoreGive(stateMutex);
   }
+  const size_t freeBeforeBluetooth = heap_caps_get_free_size(0);
   startBluetooth(state.config.name);
+  const size_t freeAfterBluetooth = heap_caps_get_free_size(0);
+  xSemaphoreTake(stateMutex, portMAX_DELAY);
+  bluetoothMemoryEstimate = freeBeforeBluetooth > freeAfterBluetooth ? freeBeforeBluetooth - freeAfterBluetooth : 0;
+  xSemaphoreGive(stateMutex);
+  // Start Matter/cloud only after radio and HTTP measurements to avoid overlap.
+  if (state.config.wifi.enabled) xTaskCreate(cloudTask, "luxio-cloud", LUXIO_INTERNAL_RAM_RADIOS ? 8192 : 12288, nullptr, 1, nullptr);
   // Reaching initialized local controls acknowledges the completed request.
   // An offline device must not roll back merely because Matter is waiting for Wi-Fi.
   // No timer, boot path or Matter callback checks for or starts a new update.

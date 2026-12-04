@@ -25,6 +25,8 @@ struct rmt_transmit_config_t {};
 struct Symbol { unsigned duration0, level0, duration1, level1; };
 struct rmt_bytes_encoder_config_t { Symbol bit0, bit1; struct { bool msb_first; } flags; };
 static luxio_State state;
+static size_t matterMemoryEstimate;
+static size_t heap_caps_get_free_size(int) { return 100000; }
 static int stateMutex, lockDepth;
 static void xSemaphoreTake(int, int) { assert(lockDepth++ == 0); }
 static void xSemaphoreGive(int) { assert(--lockDepth == 0); }
