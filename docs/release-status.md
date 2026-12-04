@@ -998,3 +998,30 @@ and unchanged settings/preset regions were verified; three USB responses confirm
 build 50, unchanged identity/configuration, 61 LEDs and Bluetooth enabled. No
 physical Bluetooth disable/enable cycle has been performed. The user authorized
 public firmware 50 publication; the six-target CI build is the release gate.
+
+
+## Build 50 publication (2026-12-04)
+
+Build 50 was published for all six targets on channel 0 from commit
+`299a74a14937f86895dd54c0134c8e7dd0a094db` by
+[workflow 47334175588](https://github.com/luxio-lighting/luxio-firmware/actions/runs/47334175588).
+All builds and publication passed, including the Bluetooth defaults/persistence,
+legacy omission, startup gating, radio-restart staging and memory regressions.
+Independent public downloads verified all six signatures and all thirty flash
+parts: SHA-256, sizes, chip IDs, flash-size headers, partition addresses and
+application/recovery build numbers. HTTP manifests matched HTTPS; direct HTTP
+OTA downloads matched the signed application hashes without redirects.
+
+Updates remain manual. The USB LX0001 already runs the locally verified build
+50; publication did not flash or change any other controller's radio settings.
+iOS build 70 is installed on the user's iPhone with the Bluetooth toggle and
+memory footer removed. Web and Android UI changes remain pending approval.
+
+| Chip | Published application bytes | SHA-256 |
+| --- | ---: | --- |
+| esp32 | 2,309,568 | `ed03e1bd813fac87aa64c8527c24b4619ddd3c185d55faca9fe64247c363d962` |
+| esp32s3 | 2,264,384 | `8e450d568034093ad95150aaa0acfc42da0e67e62118c5563c4ee1525aaf801b` |
+| esp32s31 | 3,064,080 | `0092ce19122ddd306ae730796e5e147ee32ad26aa2ecc8824151d00463c43014` |
+| esp32c3 | 2,292,672 | `8276ca0b83c72bffbd1bfd3f92a2132e2fd877de7f12224035cdb57759a8cd4f` |
+| esp32c5 | 2,500,080 | `66a48fc0149427f868524acae34149f0baa3342901526e5dd9a18b952852052d` |
+| esp32c6 | 2,432,608 | `c3fc3fd857071de9312f505a5584b324fa6b32b34f59902ab04c71807af4ee08` |
