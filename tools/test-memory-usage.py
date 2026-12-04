@@ -5,7 +5,7 @@ import subprocess
 root = Path(__file__).resolve().parent.parent
 source = (root / 'Luxio/src/main.cpp').read_text()
 start = source.index('    // One heap snapshot includes')
-end = source.index('    memory.matter_estimated = matterMemoryEstimate != 0;', start) + len('    memory.matter_estimated = matterMemoryEstimate != 0;')
+end = source.index('    // End memory snapshot.', start)
 fixture = (root / 'tools/test-memory-usage.cpp').read_text().replace('// PRODUCTION_SNAPSHOT', source[start:end])
 folder = root / '.sdk/memory-usage-test'; folder.mkdir(parents=True, exist_ok=True)
 cpp = folder / 'test.cpp'; cpp.write_text(fixture)

@@ -155,7 +155,9 @@ message NetworkStatus {
   uint32 psram_size = 14; // Successfully initialized external RAM, in bytes.
   uint32 psram_free = 15;
 }
-// Allocatable runtime RAM across all heaps, including PSRAM. Snapshot at GET_STATE.
+// RAM snapshot at GET_STATE. total/free retain heap-only semantics.
+// Physical capacity is internal_ram + low_power_ram + psram.
+// ram_code/static/reserved account for bytes outside the heap.
 // Named allocations are a subset of used bytes; the remainder is System,
 // including untracked stacks, allocator overhead and temporary allocations.
 // Matter, Wi-Fi, Bluetooth and HTTP are bounded startup heap deltas, not exact live SDK accounting.
@@ -173,6 +175,12 @@ message MemoryUsage {
   bool bluetooth_estimated = 11;
   uint32 http = 12;
   bool http_estimated = 13;
+  uint32 internal_ram = 14;
+  uint32 psram = 15;
+  uint32 ram_code = 16;
+  uint32 ram_static = 17;
+  uint32 ram_reserved = 18;
+  uint32 low_power_ram = 19;
 }
 message Response {
   MemoryUsage memory_usage = 24;

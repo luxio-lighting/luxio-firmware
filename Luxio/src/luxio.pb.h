@@ -230,7 +230,9 @@ typedef struct _luxio_NetworkStatus {
     uint32_t psram_free;
 } luxio_NetworkStatus;
 
-/* Allocatable runtime RAM across all heaps, including PSRAM. Snapshot at GET_STATE.
+/* RAM snapshot at GET_STATE. total/free retain heap-only semantics.
+ Physical capacity is internal_ram + low_power_ram + psram.
+ ram_code/static/reserved account for bytes outside the heap.
  Named allocations are a subset of used bytes; the remainder is System,
  including untracked stacks, allocator overhead and temporary allocations.
  Matter, Wi-Fi, Bluetooth and HTTP are bounded startup heap deltas, not exact live SDK accounting. */
@@ -248,6 +250,12 @@ typedef struct _luxio_MemoryUsage {
     bool bluetooth_estimated;
     uint32_t http;
     bool http_estimated;
+    uint32_t internal_ram;
+    uint32_t psram;
+    uint32_t ram_code;
+    uint32_t ram_static;
+    uint32_t ram_reserved;
+    uint32_t low_power_ram;
 } luxio_MemoryUsage;
 
 typedef struct _luxio_Response {
@@ -335,7 +343,7 @@ extern "C" {
 #define luxio_State_init_default                 {"", 0, false, luxio_Config_init_default, 0, false, luxio_Color_init_default, "", "", _luxio_Mode_MIN, 0, "", false, luxio_Gradient_init_default, "", "", 0, {luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default}, 0, {luxio_Color_init_default, luxio_Color_init_default, luxio_Color_init_default, luxio_Color_init_default, luxio_Color_init_default, luxio_Color_init_default, luxio_Color_init_default, luxio_Color_init_default}, 0, 0, 0, 0, {"", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""}}
 #define luxio_Request_init_default               {0, _luxio_Operation_MIN, false, luxio_Color_init_default, 0, false, luxio_Config_init_default, false, luxio_Wifi_init_default, NULL, "", 0, 0, NULL, "", 0, false, luxio_SavedColor_init_default, "", 0, 0, {luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default, luxio_AnimationParameter_init_default}, 0, 0, 0}
 #define luxio_NetworkStatus_init_default         {0, 0, "", 0, 0, 0, 0, 0, 0, 0, "", "", 0, {"", ""}, 0, 0}
-#define luxio_MemoryUsage_init_default           {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+#define luxio_MemoryUsage_init_default           {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 #define luxio_Response_init_default              {0, "", NULL, {{NULL}, NULL}, NULL, "", "", 0, 0, "", 0, 0, NULL, 0, "", {{NULL}, NULL}, NULL, 0, {{NULL}, NULL}, false, luxio_SavedColor_init_default, 0, false, luxio_NetworkStatus_init_default, "", 0, false, luxio_MemoryUsage_init_default}
 #define luxio_Color_init_zero                    {0, 0, 0, 0, 0, 0}
 #define luxio_RelayConfig_init_zero              {0, 0, 0}
@@ -351,7 +359,7 @@ extern "C" {
 #define luxio_State_init_zero                    {"", 0, false, luxio_Config_init_zero, 0, false, luxio_Color_init_zero, "", "", _luxio_Mode_MIN, 0, "", false, luxio_Gradient_init_zero, "", "", 0, {luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero}, 0, {luxio_Color_init_zero, luxio_Color_init_zero, luxio_Color_init_zero, luxio_Color_init_zero, luxio_Color_init_zero, luxio_Color_init_zero, luxio_Color_init_zero, luxio_Color_init_zero}, 0, 0, 0, 0, {"", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""}}
 #define luxio_Request_init_zero                  {0, _luxio_Operation_MIN, false, luxio_Color_init_zero, 0, false, luxio_Config_init_zero, false, luxio_Wifi_init_zero, NULL, "", 0, 0, NULL, "", 0, false, luxio_SavedColor_init_zero, "", 0, 0, {luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero, luxio_AnimationParameter_init_zero}, 0, 0, 0}
 #define luxio_NetworkStatus_init_zero            {0, 0, "", 0, 0, 0, 0, 0, 0, 0, "", "", 0, {"", ""}, 0, 0}
-#define luxio_MemoryUsage_init_zero              {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+#define luxio_MemoryUsage_init_zero              {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 #define luxio_Response_init_zero                 {0, "", NULL, {{NULL}, NULL}, NULL, "", "", 0, 0, "", 0, 0, NULL, 0, "", {{NULL}, NULL}, NULL, 0, {{NULL}, NULL}, false, luxio_SavedColor_init_zero, 0, false, luxio_NetworkStatus_init_zero, "", 0, false, luxio_MemoryUsage_init_zero}
 
 /* Field tags (for use in manual encoding/decoding) */
@@ -470,6 +478,12 @@ extern "C" {
 #define luxio_MemoryUsage_bluetooth_estimated_tag 11
 #define luxio_MemoryUsage_http_tag               12
 #define luxio_MemoryUsage_http_estimated_tag     13
+#define luxio_MemoryUsage_internal_ram_tag       14
+#define luxio_MemoryUsage_psram_tag              15
+#define luxio_MemoryUsage_ram_code_tag           16
+#define luxio_MemoryUsage_ram_static_tag         17
+#define luxio_MemoryUsage_ram_reserved_tag       18
+#define luxio_MemoryUsage_low_power_ram_tag      19
 #define luxio_Response_id_tag                    1
 #define luxio_Response_error_tag                 2
 #define luxio_Response_state_tag                 3
@@ -688,7 +702,13 @@ X(a, STATIC,   SINGULAR, BOOL,     wifi_estimated,    9) \
 X(a, STATIC,   SINGULAR, UINT32,   bluetooth,        10) \
 X(a, STATIC,   SINGULAR, BOOL,     bluetooth_estimated,  11) \
 X(a, STATIC,   SINGULAR, UINT32,   http,             12) \
-X(a, STATIC,   SINGULAR, BOOL,     http_estimated,   13)
+X(a, STATIC,   SINGULAR, BOOL,     http_estimated,   13) \
+X(a, STATIC,   SINGULAR, UINT32,   internal_ram,     14) \
+X(a, STATIC,   SINGULAR, UINT32,   psram,            15) \
+X(a, STATIC,   SINGULAR, UINT32,   ram_code,         16) \
+X(a, STATIC,   SINGULAR, UINT32,   ram_static,       17) \
+X(a, STATIC,   SINGULAR, UINT32,   ram_reserved,     18) \
+X(a, STATIC,   SINGULAR, UINT32,   low_power_ram,    19)
 #define luxio_MemoryUsage_CALLBACK NULL
 #define luxio_MemoryUsage_DEFAULT NULL
 
@@ -776,7 +796,7 @@ extern const pb_msgdesc_t luxio_Response_msg;
 #define luxio_Config_size                        128
 #define luxio_FeatureConfig_size                 2
 #define luxio_Gradient_size                      2458
-#define luxio_MemoryUsage_size                   62
+#define luxio_MemoryUsage_size                   102
 #define luxio_NetworkStatus_size                 256
 #define luxio_RelayConfig_size                   10
 #define luxio_SavedColor_size                    141

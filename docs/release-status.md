@@ -1025,3 +1025,27 @@ memory footer removed. Web and Android UI changes remain pending approval.
 | esp32c3 | 2,292,672 | `8276ca0b83c72bffbd1bfd3f92a2132e2fd877de7f12224035cdb57759a8cd4f` |
 | esp32c5 | 2,500,080 | `66a48fc0149427f868524acae34149f0baa3342901526e5dd9a18b952852052d` |
 | esp32c6 | 2,432,608 | `c3fc3fd857071de9312f505a5584b324fa6b32b34f59902ab04c71807af4ee08` |
+
+
+## Build 51 preparation — complete RAM accounting (2026-12-04)
+
+Adds physical main SRAM, RTC/low-power SRAM and initialized PSRAM capacities to
+GET_STATE memory telemetry, with RAM-resident Firmware Code, Static Data and
+Reserved segments. Existing heap fields retain their meaning for older clients.
+Linker boundaries exclude overlapping IRAM/DRAM reservations; PSRAM capacity uses
+the physical SDK query rather than Arduino's heap-only size. System remains the
+unattributed heap remainder. The snapshot performs no allocations.
+
+The full host/protocol/storage suite and TypeScript check passed. The S3
+application/recovery build passed partition and stack limits (control path
+2,160/4,096 bytes). iOS build 71 passed codec, simulator and three memory UI tests
+and is installed on the user's iPhone. Web and Android updates remain pending
+approval.
+
+At the user's request the USB LX0001 24V was fully backed up and its application
+flashed to local build 51. SHA-256 readback verified the image; NVS identity/settings
+and the saved-preset region matched the backup. Three USB state reads confirmed
+build 51, unchanged configuration and a balanced physical total of 540672 bytes:
+254380 heap, 99328 RAM code, 116608 static data and 70356 reserved. No lighting
+commands were sent. The user authorized publication; all six CI targets must
+pass before the workflow publishes channel 0. Updates remain manual.

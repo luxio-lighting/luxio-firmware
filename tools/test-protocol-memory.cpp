@@ -49,7 +49,7 @@ int main() {
   luxio_Response response = luxio_Response_init_zero;
   response.id = 42; response.script = &script;
   response.has_memory_usage = true;
-  response.memory_usage = {262144, 65536, 16384, 24576, 8192, 32768, true, 49152, true, 24576, true, 16384, true};
+  response.memory_usage = {262144, 65536, 16384, 24576, 8192, 32768, true, 49152, true, 24576, true, 16384, true, 524288, 0, 98304, 114688, 65536, 16384};
   response.has_network_status = true;
   response.network_status.connected = true;
   memset(response.network_status.ssid, 's', 32);
@@ -73,6 +73,7 @@ int main() {
   assert(pb_decode(&decoder, luxio_Response_fields, &decoded));
   assert(decoded.script && !strcmp(decoded.script->source, script.source));
   assert(decoded.has_memory_usage && decoded.memory_usage.total == 262144 && decoded.memory_usage.free == 65536);
+  assert(decoded.memory_usage.internal_ram == 524288 && decoded.memory_usage.low_power_ram == 16384 && decoded.memory_usage.ram_code == 98304 && decoded.memory_usage.ram_static == 114688 && decoded.memory_usage.ram_reserved == 65536);
   assert(decoded.memory_usage.bluetooth == 24576 && decoded.memory_usage.bluetooth_estimated);
   assert(decoded.memory_usage.http == 16384 && decoded.memory_usage.http_estimated);
   assert(decoded.memory_usage.wifi == 49152 && decoded.memory_usage.wifi_estimated);

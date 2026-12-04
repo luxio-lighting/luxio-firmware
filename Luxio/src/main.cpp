@@ -22,6 +22,9 @@
 #include <atomic>
 #include <algorithm>
 #include <esp_heap_caps.h>
+#if CONFIG_SPIRAM
+#include <esp_psram.h>
+#endif
 #include <esp_http_server.h>
 #include <esp_ota_ops.h>
 #include <nvs_flash.h>
@@ -49,7 +52,7 @@ extern "C" {
 #include "vendor/lua/lualib.h"
 }
 #ifndef LUXIO_BUILD
-#define LUXIO_BUILD 50
+#define LUXIO_BUILD 51
 #endif
 #ifndef LUXIO_CLOUD_URL
 #define LUXIO_CLOUD_URL "http://api.luxio.lighting"
@@ -83,6 +86,14 @@ extern "C" {
 #if !SOC_WIFI_SUPPORTED || !SOC_BLE_SUPPORTED || !SOC_RMT_SUPPORTED
 #error Luxio requires integrated Wi-Fi, Bluetooth LE and RMT.
 #endif
+
+// Linker boundaries count RAM-resident sections, never flash mappings or the
+// .dram0.dummy overlap reservation. Optional external sections are zero when absent.
+extern "C" {
+extern char _iram_start[], _iram_data_start[], _iram_end[], _data_start[], _heap_start[];
+extern char _ext_ram_bss_start[] __attribute__((weak)), _ext_ram_bss_end[] __attribute__((weak));
+extern char _ext_ram_noinit_start[] __attribute__((weak)), _ext_ram_noinit_end[] __attribute__((weak));
+}
 
 static Preferences prefs;
 // ESP32's static DRAM region is smaller than its runtime heap. Leave room for
@@ -1175,6 +1186,36 @@ size_t dispatch(const uint8_t *input, size_t length, std::unique_ptr<uint8_t[]> 
     memory.http_estimated = httpMemoryEstimate != 0;
     memory.matter = std::min<size_t>(matterMemoryEstimate, remaining - memory.wifi - memory.bluetooth - memory.http);
     memory.matter_estimated = matterMemoryEstimate != 0;
+    // Datasheet SRAM capacities, including separate RTC/low-power SRAM because
+    // ESP-IDF can register part of it as heap. See docs/memory-usage.md.
+#if CONFIG_IDF_TARGET_ESP32
+    memory.internal_ram = 520 * 1024; memory.low_power_ram = 16 * 1024;
+#elif CONFIG_IDF_TARGET_ESP32C3
+    memory.internal_ram = 400 * 1024; memory.low_power_ram = 8 * 1024;
+#elif CONFIG_IDF_TARGET_ESP32C5
+    memory.internal_ram = 384 * 1024; memory.low_power_ram = 16 * 1024;
+#elif CONFIG_IDF_TARGET_ESP32S31
+    memory.internal_ram = 512 * 1024; memory.low_power_ram = 32 * 1024;
+#elif CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32C6
+    memory.internal_ram = 512 * 1024; memory.low_power_ram = 16 * 1024;
+#else
+#error Define physical RAM capacities for this target.
+#endif
+#if CONFIG_SPIRAM
+    // Arduino's getPsramSize() is heap capacity, not physical PSRAM capacity.
+    if (esp_psram_is_initialized()) memory.psram = esp_psram_get_size();
+#endif
+    const size_t physical = size_t(memory.internal_ram) + memory.low_power_ram + memory.psram;
+    const size_t outsideHeap = physical > memory.total ? physical - memory.total : 0;
+    memory.ram_code = std::min<size_t>(uintptr_t(_iram_data_start) - uintptr_t(_iram_start), outsideHeap);
+    const size_t staticBytes = uintptr_t(_heap_start) - uintptr_t(_data_start) +
+      uintptr_t(_iram_end) - uintptr_t(_iram_data_start) +
+      uintptr_t(_ext_ram_bss_end) - uintptr_t(_ext_ram_bss_start) +
+      uintptr_t(_ext_ram_noinit_end) - uintptr_t(_ext_ram_noinit_start);
+    memory.ram_static = std::min<size_t>(staticBytes, outsideHeap - memory.ram_code);
+    // Includes cache, ROM/SDK reservations, unavailable PSRAM and heap metadata.
+    memory.ram_reserved = outsideHeap - memory.ram_code - memory.ram_static;
+    // End memory snapshot.
   }
   if (error.length()) strlcpy(response->error, error.c_str(), sizeof(response->error));
   // Keep the reset acknowledgement small enough to send before restart, even

@@ -485,7 +485,10 @@ physical flashing still require testing on an S31 board.
 
 Build 49 reports memory usage for LEDs, Animations, Controls and a separate
 Matter estimate, plus Wi-Fi, Bluetooth and HTTP API estimates. See [memory telemetry](docs/memory-usage.md) for accounting and
-limits. The snapshot includes usable heap RAM and PSRAM without double counting.
+limits. The snapshot includes heap RAM and PSRAM without double counting.
+Build 51 (not yet released) also reports physical SRAM and PSRAM capacities, RAM-resident
+firmware code, static data and reserved memory, so clients can show the complete
+RAM total instead of only allocatable heap.
 
 Build 48 reserves and reuses the control-request and response workspaces before
 radios start. On controllers without PSRAM, Lua growth must also leave internal
